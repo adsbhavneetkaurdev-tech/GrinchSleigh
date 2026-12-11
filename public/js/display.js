@@ -12,7 +12,7 @@
   const HOST_KEY = params.get('key') || '';
 
   const W = 1920, H = 1080;
-  const ORIGIN = { x: 1430, y: 930 };   // ground point under the sled
+  const ORIGIN = { x: 1250, y: 930 };   // ground point under the sled
   const SACK_AT = { x: 100, y: -62 };   // sack base on the sled deck
   const G_SCALE = 1.0;                  // Grumbles' size on the sled
   const SEAT_AT = { x: -100, y: -56 };   // the Grumpster's waist, hidden behind the sleigh's side panel
@@ -342,7 +342,7 @@
   }, 250);
 
   // ---------------- grudge flow ----------------
-  const SLOTS = [[400, 320], [820, 290], [1160, 330], [480, 510], [870, 530]].map(([x, y]) => ({ x, y, busy: false }));
+  const SLOTS = [[400, 320], [820, 290], [1080, 300], [480, 510], [870, 530]].map(([x, y]) => ({ x, y, busy: false }));
 
   function enqueue(g) {
     if (phase !== 'collecting') return;
@@ -711,18 +711,37 @@
     else if (action === 'toggleText') toggleText();
   }
 
+  // The admin password is asked for once (on the first L or R) and remembered on this screen.
+  // A ?key=... in the URL still works and is remembered too.
+  const KEY_STORE = 'grumpAdminPassword';
+  const storeGet = () => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (_) { return ''; } };
+  const storeSet = (v) => { try { v ? localStorage.setItem(KEY_STORE, v) : localStorage.removeItem(KEY_STORE); } catch (_) { /* private mode */ } };
+  let hostKey = HOST_KEY || storeGet();
+  if (HOST_KEY) storeSet(HOST_KEY);
+
+  const keyDialog = $('#key-dialog');
+  function askKey(action, msg) {
+    const what = action === 'finale' ? 'launch the finale' : 'reset the round';
+    $('#key-msg').textContent = msg || `Enter the admin password to ${what}.`;
+    const input = $('#key-input');
+    input.value = '';
+    keyDialog.onclose = () => {
+      const val = input.value.trim();
+      if (keyDialog.returnValue === 'ok' && val) { hostKey = val; storeSet(val); requestControl(action); }
+    };
+    keyDialog.showModal();
+    input.focus();
+  }
+
   async function requestControl(action) {
     if (DEMO || !socket || !socket.connected) { runLocal(action); return; }
-    if (!HOST_KEY) {
-      toast('Running on this screen only. Add ?key=YOUR_HOST_KEY to the display URL so the guest form follows along.', 5000);
-      runLocal(action);
-      return;
-    }
+    if (!hostKey) { askKey(action); return; }
     try {
       const res = await fetch('/api/host/control', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-host-key': HOST_KEY }, body: JSON.stringify({ action })
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-host-key': hostKey }, body: JSON.stringify({ action })
       });
-      if (!res.ok) throw new Error(res.status === 401 ? 'Wrong host key in the display URL' : 'Server error ' + res.status);
+      if (res.status === 401) { hostKey = ''; storeSet(''); askKey(action, 'Wrong password. Try again.'); return; }
+      if (!res.ok) throw new Error('Server error ' + res.status);
       // The server broadcasts the action back to every screen, including this one.
     } catch (err) {
       toast(err.message + '. Running on this screen only.', 4500);
@@ -732,6 +751,7 @@
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (keyDialog.open || e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'q') toggleQr();
     else if (k === 't') toggleText();

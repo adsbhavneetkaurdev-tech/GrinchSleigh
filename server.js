@@ -162,8 +162,7 @@ host.post('/settings', (req, res) => {
   io.to('hosts').emit('settings', { holdAll: store.get().holdAll });
   res.json({ ok: true, holdAll: store.get().holdAll });
 });
-host.post('/control', (req, res) => {
-  const action = req.body && req.body.action;
+function runControl(action, res) {
   if (action === 'finale') {
     if (store.get().phase === 'finale') return res.json({ ok: true, already: true });
     store.setPhase('finale');
@@ -175,8 +174,21 @@ host.post('/control', (req, res) => {
   io.emit('control', { action });
   io.emit('state', store.publicState());
   res.json({ ok: true, state: store.publicState() });
-});
+}
+host.post('/control', (req, res) => runControl(req.body && req.body.action, res));
 app.use('/api/host', host);
+
+// Big-screen keys (L = finale, R = reset). No password by default so the host just presses a key.
+// Set display.requireAdminForControls to true to require the admin password here as well.
+app.post('/api/display/control', (req, res) => {
+  const cfg = getConfig();
+  const action = req.body && req.body.action;
+  if (!['finale', 'reset'].includes(action)) return res.status(400).json({ error: 'Unknown action' });
+  if (cfg.display.requireAdminForControls && !keyMatches(req.get('x-host-key'), cfg.hostKey)) {
+    return res.status(403).json({ error: 'Admin password required' });
+  }
+  runControl(action, res);
+});
 
 // ---- sockets ----
 const server = http.createServer(app);

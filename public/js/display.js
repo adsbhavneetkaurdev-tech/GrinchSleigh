@@ -61,6 +61,10 @@
   let flightRaf = 0;
   let socket = null;
   let firstState = true;
+  let instantFinale = false;
+  // Sound (public/js/audio.js). A silent stand-in keeps the show running if it is missing.
+  const Snd = window.GrumpAudio || { unlock() {}, music() {}, sfx() {}, voice() {}, jingle() {}, toggleMute: () => true, configure() {} };
+  addEventListener('pointerdown', () => Snd.unlock());
 
   const T = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -255,7 +259,19 @@
     bubblesEl.appendChild(b);
     bubbles[who] = b;
     if (who === 'grumbles') lastSay = now();
+    Snd.voice(voiceFor(text, who));
     setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 260); if (bubbles[who] === b) bubbles[who] = null; }, ms);
+  }
+  // Which grunt goes with a line: "Hmph!" gets a hmph, "Oof!" an oof, and so on.
+  function voiceFor(text, who) {
+    if (who === 'goat') return 'meh';
+    const t = String(text).toLowerCase();
+    if (/hyah|giddy/.test(t)) return 'hyah';
+    if (/hmph|bah|pathetic/.test(t)) return 'hmph';
+    if (/he(he|h)|ooh|lovely|juicy|mine|comfy/.test(t)) return 'heh';
+    if (/oof|nngh|heavy|ugh|down/.test(t)) return 'oof';
+    if (/\?\s*$/.test(t)) return 'huh';
+    return { grumpy: pick(['hmph', 'huh', 'grr']), delighted: 'heh', straining: 'oof', sitting: 'huh' }[mood] || 'huh';
   }
   function clearBubbles() { bubblesEl.innerHTML = ''; bubbles.grumbles = bubbles.goat = null; }
 
@@ -374,9 +390,11 @@
     el.style.top = y + 'px';
     el.style.setProperty('--rot', rand(-6, 6).toFixed(1) + 'deg');
     notesEl.appendChild(el);
+    Snd.sfx('pop');
     const hold = cfg.display.noteDisplayMs + Math.min(1500, g.text.length * 8);
     T(() => {
       el.classList.add('crumple');
+      Snd.sfx('crumple');
       T(() => fly(g, { x, y }), 380);
       T(() => { el.remove(); slot.busy = false; active--; pump(); }, 600);
     }, hold);
@@ -391,6 +409,7 @@
     wrap.appendChild(inner);
     balls.appendChild(wrap);
     if (g.coal) fx.burst(from.x, from.y, 'soot', 14);
+    Snd.sfx('whoosh');
     const dur = 1150;
     const t0 = now();
     const spin = rand(400, 800) * (Math.random() < 0.5 ? -1 : 1);
@@ -421,6 +440,7 @@
     setMood(m, changed);
     if (!changed) placeGrumbles();
     act(squash, 'boing', 460);
+    Snd.sfx(g.coal ? 'clunk' : 'thump');
     fx.burst(at.x, at.y - 6, g.coal ? 'soot' : 'paper', 10);
     if (!changed && now() - lastSay > 3200 && Math.random() < 0.35) say(pick(cfg.speech.arrival), 'grumbles', 1400);
     if (mood === 'delighted' && Math.random() < 0.4) act(gEl, 'a-hop', 520);
@@ -454,6 +474,7 @@
       tied = true;
       updateSack();
       act(squash, 'boing', 460);
+      Snd.sfx('tie');
       const m = mouthStage();
       fx.burst(m.x, m.y + 10, 'paper', 16);
     }, 900);
@@ -470,11 +491,14 @@
     }, 120);
     T(() => clearInterval(kick), 4400);
     timers.push(kick);
-    T(() => { sleighInner.classList.add('lurch'); }, 3700);
+    T(() => { sleighInner.classList.add('lurch'); Snd.sfx('lurch'); }, 3700);
     T(() => {
       sleighInner.classList.remove('strain', 'lurch');
       sleighInner.classList.add('flying');
       clearBubbles();
+      Snd.music('off');
+      Snd.sfx('whoosh');
+      Snd.jingle(5.6);
       startFlight();
     }, 4500);
   }
@@ -512,6 +536,8 @@
     applyText();
     snow.setMode('warm');
     fx.setMode('bokeh');
+    Snd.music('warm');
+    if (!instantFinale) Snd.sfx('chime');
   }
 
   function finaleInstant() {
@@ -519,11 +545,15 @@
     tied = true;
     updateSack();
     sleighOuter.style.visibility = 'hidden';
+    instantFinale = true;
     showWarm();
+    instantFinale = false;
   }
 
   // ---------------- reset ----------------
   function doReset(count = 0) {
+    Snd.music('sneaky');
+    Snd.jingle(2.4);
     clearTimers();
     cancelAnimationFrame(flightRaf);
     clearTimeout(pumpTimer);
@@ -711,47 +741,24 @@
     else if (action === 'toggleText') toggleText();
   }
 
-  // The admin password is asked for once (on the first L or R) and remembered on this screen.
-  // A ?key=... in the URL still works and is remembered too.
-  const KEY_STORE = 'grumpAdminPassword';
-  const storeGet = () => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (_) { return ''; } };
-  const storeSet = (v) => { try { v ? localStorage.setItem(KEY_STORE, v) : localStorage.removeItem(KEY_STORE); } catch (_) { /* private mode */ } };
-  let hostKey = HOST_KEY || storeGet();
-  if (HOST_KEY) storeSet(HOST_KEY);
-
-  const keyDialog = $('#key-dialog');
-  function askKey(action, msg) {
-    const what = action === 'finale' ? 'launch the finale' : 'reset the round';
-    $('#key-msg').textContent = msg || `Enter the admin password to ${what}.`;
-    const input = $('#key-input');
-    input.value = '';
-    keyDialog.onclose = () => {
-      const val = input.value.trim();
-      if (keyDialog.returnValue === 'ok' && val) { hostKey = val; storeSet(val); requestControl(action); }
-    };
-    keyDialog.showModal();
-    input.focus();
-  }
-
+  // L and R go to the server so the guest form closes/reopens too. No password needed.
+  // If the server can't be reached, the screen still runs the action on its own.
   async function requestControl(action) {
     if (DEMO || !socket || !socket.connected) { runLocal(action); return; }
-    if (!hostKey) { askKey(action); return; }
     try {
-      const res = await fetch('/api/host/control', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-host-key': hostKey }, body: JSON.stringify({ action })
-      });
-      if (res.status === 401) { hostKey = ''; storeSet(''); askKey(action, 'Wrong password. Try again.'); return; }
-      if (!res.ok) throw new Error('Server error ' + res.status);
+      const headers = { 'Content-Type': 'application/json' };
+      if (HOST_KEY) headers['x-host-key'] = HOST_KEY;
+      const res = await fetch('/api/display/control', { method: 'POST', headers, body: JSON.stringify({ action }) });
+      if (!res.ok) throw new Error(String(res.status));
       // The server broadcasts the action back to every screen, including this one.
-    } catch (err) {
-      toast(err.message + '. Running on this screen only.', 4500);
+    } catch (_) {
       runLocal(action);
     }
   }
 
   addEventListener('keydown', (e) => {
+    Snd.unlock();
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (keyDialog.open || e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'q') toggleQr();
     else if (k === 't') toggleText();
@@ -759,6 +766,7 @@
     else if (k === 'l') requestControl('finale');
     else if (k === 'r') requestControl('reset');
     else if (k === 'h' || k === '?') showHint(6000);
+    else if (k === 'm') toast(Snd.toggleMute() ? 'Sound off (M to turn it back on)' : 'Sound on', 1800);
   });
 
   // ---------------- server ----------------
@@ -824,6 +832,8 @@
     toggleQr(cfg.display.showQrOnStart !== false);
     toggleText(cfg.display.showTextOnStart !== false);
     if (!cfg.display.showControlsHint) hideHint();
+    Snd.configure(cfg.audio || {});
+    Snd.music('sneaky');
     connect();
     if (DEMO) { setTimeout(() => say(pick(cfg.speech.grumpy)), 900); startDemo(); }
   });

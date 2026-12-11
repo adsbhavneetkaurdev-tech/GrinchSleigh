@@ -44,24 +44,13 @@
         <h2 data-cfg="display.finaleMessage">All grudges gone. Merry Christmas!</h2>
         <p data-cfg="display.finaleSubMessage"></p>
       </div>
-      <div id="hint" class="text-layer"><b>Q</b> QR · <b>T</b> text · <b>F</b> fullscreen · <b>L</b> launch finale · <b>R</b> reset · <b>H</b> help</div>
+      <div id="hint" class="text-layer"><b>Q</b> QR · <b>T</b> text · <b>F</b> fullscreen · <b>L</b> launch finale · <b>R</b> reset · <b>M</b> sound · <b>H</b> help</div>
       <div id="toast" role="status"></div>
     </div>
   </div>
 
-  <dialog id="key-dialog">
-    <form method="dialog" id="key-form">
-      <h3>Admin password</h3>
-      <p id="key-msg">Enter the admin password to launch the finale.</p>
-      <input id="key-input" type="password" autocomplete="current-password" aria-label="Admin password">
-      <div class="row">
-        <button value="cancel" type="submit" formnovalidate>Cancel</button>
-        <button value="ok" type="submit" class="go">OK</button>
-      </div>
-    </form>
-  </dialog>
-
   <script src="/socket.io/socket.io.js" onerror="window.__noSocket=true"></script>
+  <script src="js/audio.js"></script>
   <script src="js/art.js"></script>
   <script src="js/demo-grudges.js"></script>
   <script src="js/display.js"></script>

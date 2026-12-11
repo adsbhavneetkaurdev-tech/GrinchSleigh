@@ -34,7 +34,7 @@ The console prints four links:
 | Admin / host review | `/admin` (asks for the password; `/host` also works) | Host on a phone or laptop |
 | Sales demo | `/display?demo=true` | Demos, no guests needed |
 
-Before the event, set `ADMIN_PASSWORD` (or `hostKey` in `config/event.json`). The big screen uses the same password: `/display?key=YOUR_PASSWORD`.
+Before the event, set `ADMIN_PASSWORD` (or `hostKey` in `config/event.json`). It protects only the `/admin` review panel; the big screen needs no password.
 If guests reach the server through a tunnel or a domain, set `publicUrl` so the QR code points there.
 
 ## Keyboard controls (big screen)
@@ -46,10 +46,19 @@ If guests reach the server through a tunnel or a domain, set `publicUrl` so the 
 | F | Fullscreen |
 | L | Launch the finale |
 | R | Reset for a new round (counter to 0, empty sack) |
+| M | Sound on/off |
 | H | Show the controls hint |
 
-Open the display with `?key=HOST_KEY` so L and R also update the server (the guest form closes
-during the finale and reopens on reset). The host panel has the same buttons.
+L and R work straight away, with no password. They also tell the server, so the guest form closes
+during the finale and reopens on reset. The admin panel has the same buttons. To lock them to
+the admin password instead, set `display.requireAdminForControls` to `true` and open the display
+with `?key=YOUR_PASSWORD`.
+
+## Sound
+- Browsers only allow sound after someone touches the page, so the music starts on the first key press or click on the big screen (pressing F for fullscreen does it).
+- Background music is an original "sneaky" tune that changes to a warm one for the finale. The Grumpster grunts ("hmph", "huh?", "heh heh", "oof", "hyah!") whenever a speech bubble appears; the goats bleat. Notes pop, crumple, whoosh and thump into the sack.
+- M mutes and unmutes (the setting is remembered on that screen).
+- `audio.*` in `config/event.json`: `enabled`, `music`, `musicVolume`, `sfxVolume`. To use your own track, put an MP3 in `public/audio/` and set `musicFile` (and optionally `finaleMusicFile`) to e.g. `"audio/my-song.mp3"`.
 
 ### Demo mode
 - `/display?demo=true` plays sample grudges, no server traffic.
@@ -71,6 +80,7 @@ The file reloads automatically when saved, so text changes apply without a resta
 - `display.*`: title, subtitle, QR caption, counter labels, **`finaleMessage`**, `finaleSubMessage`, `coalChance`, `sackFullAt` (how many grudges make the sack "full"), `moodThresholds` (when the Grumpster becomes delighted, then straining, then sits on the sack), `noteDisplayMs`.
 - `speech.*`: everything the Grumpster and the goats say.
 - `form.*`: every line of text on the guest form, including the "Keep it light. No names, please!" note.
+- `audio.*`: sound settings (see Sound above).
 - `limits.*`: max/min length and submissions per minute per device.
 - `moderation.*`: the filters described above.
 
@@ -83,6 +93,7 @@ lib/wordlists.js       Name and profanity lists
 lib/store.js           Round state and review queue (data/state.json)
 public/display.html    Big screen (+ js/display.js, css/display.css)
 public/js/art.js       Artwork drawn in code: goats, sleigh, sack, paper balls
+public/js/audio.js     Background music and sound effects (made in code, no files needed)
 public/assets/         grumpster.png, the character picture
 public/index.html      Guest form (+ js/submit.js, css/submit.css)
 public/host.html       Host review panel (+ js/host.js, css/host.css)

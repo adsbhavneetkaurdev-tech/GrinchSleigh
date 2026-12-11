@@ -16,6 +16,7 @@
     "showQrOnStart": true,
     "showTextOnStart": true,
     "showControlsHint": true,
+    "requireAdminForControls": false,
     "noteDisplayMs": 3200,
     "coalChance": 0.18,
     "sackFullAt": 60,
@@ -66,6 +67,15 @@
     "extraBlockedNames": [],
     "extraBlockedWords": [],
     "allowedWords": ["santa", "rudolph", "frosty", "grumbles", "noel", "carol", "holly", "ivy", "eve"]
+  },
+
+  "audio": {
+    "enabled": true,
+    "music": true,
+    "musicVolume": 0.35,
+    "sfxVolume": 0.8,
+    "musicFile": "",
+    "finaleMusicFile": ""
   },
 
   "demo": {
